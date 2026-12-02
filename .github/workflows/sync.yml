@@ -1,0 +1,41 @@
+# PUBLIC repo -> .github/workflows/sync.yml  (neutral on purpose, holds no strategy)
+name: sync
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "a / b / c"
+        type: choice
+        default: a
+        options: [a, b, c]
+
+concurrency:
+  group: sync-${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'c' && github.run_id || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/lab-core
+          token: ${{ secrets.APP_KEY_C }}
+          path: p
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - run: python p/core.py
+        env:
+          APP_MODE: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode) || 'c' }}
+          APP_KEY_A: ${{ secrets.APP_KEY_A }}
+          APP_KEY_B: ${{ secrets.APP_KEY_B }}
+          APP_RUNTIME_MIN: "345"
